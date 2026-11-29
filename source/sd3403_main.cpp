@@ -6,6 +6,10 @@ int main(int argc, const char **argv)
     hi_s32 ret = 0;
     SD3403_Manage manage;
 
+    ret = manage.enable_ircut();
+    if (ret != HI_SUCCESS) {
+        std::cout << "enable ircut error !" <<std::endl;
+    }
     ret = manage.enable_sys();
     if (ret != HI_SUCCESS) {
         std::cout << "enable sys error !" <<std::endl;

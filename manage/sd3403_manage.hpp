@@ -10,6 +10,7 @@
 #include "sd3403_rgn.hpp"
 #include "sd3403_ai.hpp"
 #include "sd3403_aenc.hpp"
+#include "sd3403_isp_tuning.hpp"
 #include "Fifo_Buffer.hpp"
 #include "rtspserver.hpp"
 #include "svp_npu.hpp"
@@ -67,7 +68,10 @@ public:
     hi_void clean_rtsp(void);
     hi_void destroy_signal_thread(void);
     hi_s32 enable_rtsp(hi_void);
-
+    hi_s32 open_ircut(int v);
+    hi_s32 close_ircut(int v);
+    int run_ircut_script(int idx, const char *action);
+    hi_s32 enable_ircut(void);
 
 private:
     SD3403_SYS sd3403_sys;
@@ -77,6 +81,7 @@ private:
     SD3403_RGN sd3403_rgn;
     SD3403_AENC sd3403_aenc;
     SD3403_AI sd3403_ai;
+    SD3403_ISP_TUNING sd3403_isp;
     SD3403_Common sdCom;
     hi_venc_chn venc_chn[4] = {0, 1, 2, 3};
     hi_u32 grp_num = 2;
@@ -113,6 +118,9 @@ private:
 #else
     RTSP_S rtsp_s;
 #endif
+
+    const char *g_ircut_scripts[2];
+    int ircut_num = 2;
 };
 
 

@@ -11,6 +11,9 @@ sem_t SD3403_Manage::mutex;
 
 SD3403_Manage::SD3403_Manage()
 {
+    g_ircut_scripts[0] = "/mnt/ubuntu/ircut_0.sh";
+    g_ircut_scripts[1] = "/mnt/ubuntu/ircut_1.sh";
+
 }
 SD3403_Manage::~SD3403_Manage()
 {
@@ -18,7 +21,7 @@ SD3403_Manage::~SD3403_Manage()
 
 int SD3403_Manage::Run_Fifo_Thread(void)
 {
-    for(hi_u32 i = 0; i < grp_num; i++)
+    for (hi_u32 i = 0; i < grp_num; i++)
     {
         Venc_Thread = new std::thread(&SD3403_Manage::sensor_venc_stream, this, venc_chn[i]);
     }
@@ -33,14 +36,14 @@ int SD3403_Manage::sensor0_rv(void *opaque, uint8_t *data, bool keyFrame, uint64
     uint64_t ts_pts = 0;
     uint64_t rtp_pts = 0;
     uint64_t pts_nal = 0;
-    int8_t *frame= nullptr;
+    int8_t *frame = nullptr;
     bool key = false;
     SD3403_Manage *manage = (SD3403_Manage *)opaque;
 
     while (1)
     {
-        
-        if(keyFrame)
+
+        if (keyFrame)
         {
             manage->sd3403_venc.sensor0_keyFrame = true;
             manage->get_sensor0_fifo().clean_enc_fifo();
@@ -48,15 +51,15 @@ int SD3403_Manage::sensor0_rv(void *opaque, uint8_t *data, bool keyFrame, uint64
         ret = manage->get_sensor0_fifo().read_enc(&frame, &framesize, &ts_pts, &key, 100);
         if (ret > 0)
         {
-            if(keyFrame)
-                if(!key)
+            if (keyFrame)
+                if (!key)
                     continue;
-                    
+
             memcpy(data, frame, framesize);
             *pts = ts_pts;
-            if(frame != nullptr)
+            if (frame != nullptr)
             {
-                delete [] frame;
+                delete[] frame;
                 frame = NULL;
             }
             break;
@@ -75,13 +78,13 @@ int SD3403_Manage::sensor1_rv(void *opaque, uint8_t *data, bool keyFrame, uint64
     uint64_t ts_pts = 0;
     uint64_t rtp_pts = 0;
     uint64_t pts_nal = 0;
-    int8_t *frame= nullptr;
+    int8_t *frame = nullptr;
     bool key = false;
     SD3403_Manage *manage = (SD3403_Manage *)opaque;
 
     while (1)
     {
-        if(keyFrame)
+        if (keyFrame)
         {
             manage->sd3403_venc.sensor1_keyFrame = true;
             manage->get_sensor1_fifo().clean_enc_fifo();
@@ -91,9 +94,9 @@ int SD3403_Manage::sensor1_rv(void *opaque, uint8_t *data, bool keyFrame, uint64
         {
             memcpy(data, frame, framesize);
             *pts = ts_pts;
-            if(frame != NULL)
+            if (frame != NULL)
             {
-                delete [] frame;
+                delete[] frame;
                 frame = NULL;
             }
             break;
@@ -195,13 +198,13 @@ void SD3403_Manage::send_yuv_to_model_pthread(void)
     ret = svp.sd3403_rfcn_svp_npu_model_init(det_vl_modelPath);
 
     model_run = true;
-    while(model_run)
+    while (model_run)
     {
         std::vector<CenterPoint> center;
         std::vector<RetureInfo> returninfos;
         ss_print("======>%zu, %zu\n", sizeof(center), sizeof(returninfos));
         ret = sd3403_vpss.get_model_yuv(vpss_grp[0], vpss_frame);
-        if(ret < 0)
+        if (ret < 0)
         {
             usleep(500000);
             continue;
@@ -302,7 +305,7 @@ hi_s32 SD3403_Manage::enable_vi_vpss(hi_void)
     sd3403_vi.get_default_cfg();
     Yuvto_Model = new std::thread(&SD3403_Manage::send_yuv_to_model_pthread, this);
     ret = start_multi_vi_vpss(2, 2);
-    if(ret != HI_SUCCESS)
+    if (ret != HI_SUCCESS)
     {
         ss_print("start_multi_vi_vpss error!\n");
         return HI_FAILURE;
@@ -363,7 +366,7 @@ hi_void SD3403_Manage::sensor_venc_stream(int chn)
         uint8_t *outFrame = nullptr;
         outFrame = new uint8_t[1024 * 1024];
         ret = request_key_frame(chn);
-        if(ret < 0)
+        if (ret < 0)
         {
             delete[] outFrame;
             outFrame = nullptr;
@@ -378,7 +381,8 @@ hi_void SD3403_Manage::sensor_venc_stream(int chn)
         }
         if (chn == 0)
         {
-            if (keyFrame) {
+            if (keyFrame)
+            {
                 Sensor0_IdrCache.Store((const int8_t *)outFrame, enc_len, o_pts);
             }
             // 由环形队列代替FIFO
@@ -388,7 +392,8 @@ hi_void SD3403_Manage::sensor_venc_stream(int chn)
         }
         else if (chn == 1)
         {
-            if (keyFrame) {
+            if (keyFrame)
+            {
                 Sensor1_IdrCache.Store((const int8_t *)outFrame, enc_len, o_pts);
             }
             m_sensor1_vrb.PushVideoFrame(outFrame, enc_len, keyFrame, o_pts);
@@ -418,10 +423,10 @@ hi_void SD3403_Manage::audio_aenc_stream(void)
         return;
     }
 
-    while(_aenc_run)
+    while (_aenc_run)
     {
         enc_len = sd3403_aenc.Sd3403_Get_Aenc_Stream(
-                      outFrame, MAX_AAC_MAINBUF_SIZE, &o_pts, &seq, 100);
+            outFrame, MAX_AAC_MAINBUF_SIZE, &o_pts, &seq, 100);
         if (enc_len <= 0)
             continue;
 
@@ -432,7 +437,7 @@ hi_void SD3403_Manage::audio_aenc_stream(void)
 
         // ADTS: protection_absent=1 时头长 7 字节，否则 9 字节
         unsigned adtsHeaderLen = 7;
-        uint8_t *adts = reinterpret_cast<uint8_t*>(outFrame);
+        uint8_t *adts = reinterpret_cast<uint8_t *>(outFrame);
         if (enc_len >= 2 && adts[0] == 0xFF && (adts[1] & 0xF0) == 0xF0)
         {
             adtsHeaderLen = (adts[1] & 0x01) ? 7 : 9;
@@ -474,7 +479,7 @@ hi_s32 SD3403_Manage::disable_rgn(hi_void)
     hi_s32 ret = 0;
 
     ret = sd3403_rgn.clean_all_rgn();
-    if(ret != HI_SUCCESS)
+    if (ret != HI_SUCCESS)
     {
         ss_print("clean all rgn error!\n");
         return HI_FAILURE;
@@ -541,16 +546,16 @@ hi_void SD3403_Manage::sd3403_signal_handle(hi_void (*sig_handle)(hi_s32))
 {
     struct sigaction sa;
 
-    (hi_void)memset_s(&sa, sizeof(struct sigaction), 0, sizeof(struct sigaction));
+    (hi_void) memset_s(&sa, sizeof(struct sigaction), 0, sizeof(struct sigaction));
     sa.sa_handler = sig_handle;
     sa.sa_flags = 0;
     sigaction(SIGINT, &sa, HI_NULL);
     sigaction(SIGTERM, &sa, HI_NULL);
-    
 }
 hi_void SD3403_Manage::handle_sig(hi_s32 signo)
 {
-    if (signo == SIGINT || signo == SIGTERM) {
+    if (signo == SIGINT || signo == SIGTERM)
+    {
         g_sig_flag = 1;
         sem_post(&mutex);
         while (1)
@@ -563,7 +568,7 @@ hi_void SD3403_Manage::signal_handle_thread(void)
 {
     signal_run = true;
 
-    while(1)
+    while (1)
     {
         sem_wait(&mutex);
         clean_rtsp();
@@ -577,7 +582,6 @@ hi_void SD3403_Manage::signal_handle_thread(void)
         disable_sys();
         if (g_sig_flag)
             _exit(EXIT_FAILURE);
-
     }
     sem_destroy(&mutex);
     return;
@@ -602,25 +606,25 @@ hi_void get_venc_strream(hi_void)
 
 hi_void SD3403_Manage::stop_all_thread(void)
 {
-    //release signal thread
-    if(signal_run && !g_sig_flag)
+    // release signal thread
+    if (signal_run && !g_sig_flag)
         destroy_signal_thread();
 
     // if(Sig_Thread->joinable())
     //     Sig_Thread->join();
 
-    //release model thread
+    // release model thread
     model_run = false;
-    if(Yuvto_Model != nullptr && Yuvto_Model->joinable())
+    if (Yuvto_Model != nullptr && Yuvto_Model->joinable())
         Yuvto_Model->join();
 
-    //release venc thread
+    // release venc thread
     _venc_run = false;
-    if(Venc_Thread != nullptr && Venc_Thread->joinable())
+    if (Venc_Thread != nullptr && Venc_Thread->joinable())
         Venc_Thread->join();
 
     _aenc_run = false;
-    if(Aenc_Thread != nullptr && Aenc_Thread->joinable())
+    if (Aenc_Thread != nullptr && Aenc_Thread->joinable())
         Aenc_Thread->join();
 #ifdef RTSP_LIVE555_ON
     rtsp.Stop();
@@ -643,13 +647,15 @@ int SD3403_Manage::Live555_RTSPInit(void)
 {
     unsigned int rtspServerPortNum = RTSP_LISTEN_PORT;
 
-    if (rtsp.SetRTSPServerPort(rtspServerPortNum) != 0) {
+    if (rtsp.SetRTSPServerPort(rtspServerPortNum) != 0)
+    {
         printf("SetRTSPServerPort fail ...\n");
         return -1;
     }
 
     char *urlPrefix = rtsp.rtspURLPrefix();
-    if (urlPrefix != NULL) {
+    if (urlPrefix != NULL)
+    {
         printf("=================URL===================\n");
         printf("%s%s\n", urlPrefix, "sensor0_media");
         printf("%s%s\n", urlPrefix, "sensor1_media");
@@ -659,16 +665,19 @@ int SD3403_Manage::Live555_RTSPInit(void)
     manager_rtsp_sensor0_stream_init();
     manager_rtsp_sensor1_stream_init();
 
-    if (rtsp.addVideoStream("sensor0_media", &m_sensor0_vrb, true, false, &m_arb, 48000, 1) != 0) {
+    if (rtsp.addVideoStream("sensor0_media", &m_sensor0_vrb, true, false, &m_arb, 48000, 1) != 0)
+    {
         printf("addVideoStream sensor0_media fail ...\n");
         return -1;
     }
-    if (rtsp.addVideoStream("sensor1_media", &m_sensor1_vrb, true, false, &m_arb, 48000, 1) != 0) {
+    if (rtsp.addVideoStream("sensor1_media", &m_sensor1_vrb, true, false, &m_arb, 48000, 1) != 0)
+    {
         printf("addVideoStream sensor1_media fail ...\n");
         return -1;
     }
 
-    if (rtsp.Start() != 0) {
+    if (rtsp.Start() != 0)
+    {
         printf("rtsp Start fail ...\n");
         return -1;
     }
@@ -676,20 +685,20 @@ int SD3403_Manage::Live555_RTSPInit(void)
     return 0;
 }
 
-
 hi_s32 SD3403_Manage::manager_rtsp_sensor0_stream_init(void)
 {
     m_sensor0_vrb.Set_Video_Frame(
-        [this](uint8_t **pack, int &size, bool &key) -> int {
+        [this](uint8_t **pack, int &size, bool &key) -> int
+        {
             return this->get_rtsp_sensor0_stream(pack, size, key);
-        }
-    );
+        });
     m_sensor0_vrb.Set_Release_Frame(
-        [this](uint8_t *pack) {
+        [this](uint8_t *pack)
+        {
             this->release_rtsp_stream(pack);
-        }
-    );
-    m_sensor0_vrb.Set_Reset_Callback([this]() {
+        });
+    m_sensor0_vrb.Set_Reset_Callback([this]()
+                                     {
         if (replay_sensor0_idr != nullptr) {
             delete[] replay_sensor0_idr;
             replay_sensor0_idr = nullptr;
@@ -698,24 +707,24 @@ hi_s32 SD3403_Manage::manager_rtsp_sensor0_stream_init(void)
         replay_sensor0_pending = (replay_sensor0_idr != nullptr);
         sd3403_venc.sensor0_keyFrame = true;
         sd3403_venc.request_key_frame(0);
-        sd3403_venc.sensor0_keyFrame = false;
-    });
+        sd3403_venc.sensor0_keyFrame = false; });
     return 0;
 }
 
 void SD3403_Manage::manager_rtsp_sensor1_stream_init(void)
 {
     m_sensor1_vrb.Set_Video_Frame(
-        [this](uint8_t **pack, int &size, bool &key) -> int {
+        [this](uint8_t **pack, int &size, bool &key) -> int
+        {
             return this->get_rtsp_sensor1_stream(pack, size, key);
-        }
-    );
+        });
     m_sensor1_vrb.Set_Release_Frame(
-        [this](uint8_t *pack) {
+        [this](uint8_t *pack)
+        {
             this->release_rtsp_stream(pack);
-        }
-    );
-    m_sensor1_vrb.Set_Reset_Callback([this]() {
+        });
+    m_sensor1_vrb.Set_Reset_Callback([this]()
+                                     {
         if (replay_sensor1_idr != nullptr) {
             delete[] replay_sensor1_idr;
             replay_sensor1_idr = nullptr;
@@ -724,13 +733,13 @@ void SD3403_Manage::manager_rtsp_sensor1_stream_init(void)
         replay_sensor1_pending = (replay_sensor1_idr != nullptr);
         sd3403_venc.sensor1_keyFrame = true;
         sd3403_venc.request_key_frame(1);
-        sd3403_venc.sensor1_keyFrame = false;
-    });
+        sd3403_venc.sensor1_keyFrame = false; });
 }
 
 int SD3403_Manage::get_rtsp_sensor0_stream(uint8_t **pack, int &size, bool &key)
 {
-    if (replay_sensor0_pending) {
+    if (replay_sensor0_pending)
+    {
         replay_sensor0_pending = false;
         *pack = replay_sensor0_idr;
         size = replay_sensor0_idr_len;
@@ -739,7 +748,8 @@ int SD3403_Manage::get_rtsp_sensor0_stream(uint8_t **pack, int &size, bool &key)
         return 0;
     }
     key = false;
-    if (pack == nullptr) return -1;
+    if (pack == nullptr)
+        return -1;
     *pack = nullptr;
     size = 0;
     return -1;
@@ -747,7 +757,8 @@ int SD3403_Manage::get_rtsp_sensor0_stream(uint8_t **pack, int &size, bool &key)
 
 int SD3403_Manage::get_rtsp_sensor1_stream(uint8_t **pack, int &size, bool &key)
 {
-    if (replay_sensor1_pending) {
+    if (replay_sensor1_pending)
+    {
         replay_sensor1_pending = false;
         *pack = replay_sensor1_idr;
         size = replay_sensor1_idr_len;
@@ -756,13 +767,12 @@ int SD3403_Manage::get_rtsp_sensor1_stream(uint8_t **pack, int &size, bool &key)
         return 0;
     }
     key = false;
-    if (pack == nullptr) return -1;
+    if (pack == nullptr)
+        return -1;
     *pack = nullptr;
     size = 0;
     return -1;
 }
-
-
 
 void SD3403_Manage::release_rtsp_stream(uint8_t *pack)
 {
@@ -798,14 +808,14 @@ hi_s32 SD3403_Manage::enable_ai_aenc(hi_void)
     hi_s32 ret = 0;
 
     ret = sd3403_ai.Sd343_Ai_Init();
-    if(ret)
+    if (ret)
     {
         ss_print("[%s %d] ai init failed\n", __func__, __LINE__);
         return -1;
     }
 
     ret = sd3403_aenc.Sd343_Aenc_Aac_Init();
-    if(ret)
+    if (ret)
     {
         ss_print("[%s %d] aac register failed\n", __func__, __LINE__);
         sd3403_ai.Sd343_Ai_Deinit();
@@ -813,7 +823,7 @@ hi_s32 SD3403_Manage::enable_ai_aenc(hi_void)
     }
 
     ret = sd3403_aenc.Sd343_Aenc_Init();
-    if(ret)
+    if (ret)
     {
         ss_print("[%s %d] aenc init failed\n", __func__, __LINE__);
         sd3403_aenc.Sd343_Aenc_Aac_DeInit();
@@ -829,16 +839,85 @@ hi_s32 SD3403_Manage::disable_ai_aenc(hi_void)
     hi_s32 ret = 0;
 
     ret = sd3403_aenc.Sd343_Aenc_Deinit();
-    if(ret)
+    if (ret)
         ss_print("[%s %d] aenc deinit failed\n", __func__, __LINE__);
 
     ret = sd3403_ai.Sd343_Ai_Deinit();
-    if(ret)
+    if (ret)
         ss_print("[%s %d] ai deinit failed\n", __func__, __LINE__);
 
     ret = sd3403_aenc.Sd343_Aenc_Aac_DeInit();
-    if(ret)
+    if (ret)
         ss_print("[%s %d] aac deinit failed\n", __func__, __LINE__);
 
     return 0;
+}
+
+int  SD3403_Manage::run_ircut_script(int idx, const char *action)
+{
+    char cmd[256];
+    int ret;
+
+    snprintf(cmd, sizeof(cmd), "%s %s", g_ircut_scripts[idx], action);
+    ret = system(cmd);
+    if (ret == -1 || !WIFEXITED(ret) || WEXITSTATUS(ret) != 0) {
+        ss_print("[%s %d] ircut %d %s failed, ret=%d\n",
+                 __func__, __LINE__, idx, action, ret);
+        return -1;
+    }
+    return 0;
+}
+
+hi_s32 SD3403_Manage::open_ircut(int v)
+{
+    unsigned int mask;
+    int i;
+
+    switch (v) {
+    case 0: mask = 1u << 0; break;
+    case 1: mask = 1u << 1; break;
+    case 2: mask = (1u << 0) | (1u << 1); break;
+    default:
+        ss_print("[%s %d] invalid v=%d\n", __func__, __LINE__, v);
+        return -1;
+    }
+
+    for (i = 0; i < (int)ircut_num; i++) {
+        if (!(mask & (1u << i)))
+            continue;
+        if (run_ircut_script(i, "open") != 0)
+            return -1;
+    }
+    return 0;
+}
+
+hi_s32 SD3403_Manage::close_ircut(int v)
+{
+    unsigned int mask;
+    int i;
+
+    switch (v) {
+    case 0: mask = 1u << 0; break;
+    case 1: mask = 1u << 1; break;
+    case 2: mask = (1u << 0) | (1u << 1); break;
+    default:
+        ss_print("[%s %d] invalid v=%d\n", __func__, __LINE__, v);
+        return -1;
+    }
+
+    for (i = 0; i < (int)ircut_num; i++) {
+        if (!(mask & (1u << i)))
+            continue;
+        if (run_ircut_script(i, "close") != 0)
+            return -1;
+    }
+    return 0;
+}
+
+hi_s32 SD3403_Manage::enable_ircut(void)
+{
+    if (sd3403_isp.check_switch_to_day(0))
+        open_ircut(2);
+    if(sd3403_isp.check_switch_to_night(0))
+        close_ircut(2);
 }
